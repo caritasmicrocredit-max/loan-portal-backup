@@ -1,0 +1,1148 @@
+[file name]: supervise.html
+[file content begin]
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>متابعة العمليات - نظام القروض</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { 
+      font-family: 'Segoe UI', Tahoma, sans-serif; 
+      background: linear-gradient(135deg, #e67e22 0%, #d35400 100%); 
+      margin: 0; 
+      padding: 20px; 
+      min-height: 100vh;
+    }
+    .container { 
+      max-width: 1900px; 
+      margin: 0 auto; 
+      background: white; 
+      padding: 25px; 
+      border-radius: 12px; 
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2); 
+    }
+    h2 { 
+      text-align: center; 
+      color: #d35400; 
+      margin-top: 0; 
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+    .stats { 
+      display: flex; 
+      gap: 20px; 
+      justify-content: center; 
+      margin-bottom: 20px; 
+    }
+    .stat-card { 
+      background: linear-gradient(135deg, #e67e22 0%, #d35400 100%); 
+      color: white; 
+      padding: 15px 30px; 
+      border-radius: 8px; 
+      text-align: center; 
+      box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4); 
+      transition: transform 0.3s; 
+    }
+    .stat-card:hover { 
+      transform: translateY(-5px); 
+    }
+    .stat-card .label { 
+      font-size: 14px; 
+      opacity: 0.9; 
+    }
+    .stat-card .value { 
+      font-size: 24px; 
+      font-weight: bold; 
+      margin-top: 5px; 
+    }
+    .filters { 
+      display: grid; 
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+      gap: 15px; 
+      margin: 20px 0; 
+      padding: 15px;
+      background: #fef5e7;
+      border-radius: 8px;
+    }
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .filter-label {
+      font-size: 13px;
+      font-weight: bold;
+      color: #2c3e50;
+      margin-bottom: 2px;
+    }
+    select, input { 
+      width: 100%; 
+      padding: 10px; 
+      border: 2px solid #fdebd0; 
+      border-radius: 6px; 
+      transition: all 0.3s; 
+      font-size: 14px;
+    }
+    select:focus, input:focus { 
+      outline: none; 
+      border-color: #e67e22; 
+      box-shadow: 0 0 0 3px rgba(230, 126, 34, 0.1); 
+    }
+    .committee-filter {
+      position: relative;
+      grid-column: span 2;
+    }
+    .committee-dropdown {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      background: white;
+      border: 2px solid #e67e22;
+      border-radius: 6px;
+      max-height: 300px;
+      overflow-y: auto;
+      width: 100%;
+      z-index: 100;
+      display: none;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    .committee-dropdown.show {
+      display: block;
+    }
+    .committee-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .committee-item:hover {
+      background: #fef9e7;
+    }
+    .committee-item input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+    .committee-toggle {
+      padding: 10px;
+      border: 2px solid #fdebd0;
+      border-radius: 6px;
+      cursor: pointer;
+      background: white;
+      text-align: right;
+    }
+    .committee-toggle:hover {
+      border-color: #e67e22;
+    }
+    .selected-committees {
+      font-size: 12px;
+      color: #e67e22;
+      margin-top: 4px;
+    }
+    button { 
+      width: 100%; 
+      padding: 12px; 
+      background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); 
+      color: white; 
+      border: none; 
+      border-radius: 6px; 
+      font-size: 16px; 
+      font-weight: bold; 
+      cursor: pointer; 
+      transition: all 0.3s;
+    }
+    button:hover { 
+      transform: translateY(-2px); 
+      box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4); 
+    }
+    table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      margin-top: 20px; 
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    th, td { 
+      border: 1px solid #fdebd0; 
+      padding: 12px 8px; 
+      text-align: right; 
+      font-size: 13px; 
+    }
+    th { 
+      background: linear-gradient(135deg, #e67e22 0%, #d35400 100%); 
+      color: white; 
+      position: sticky; 
+      top: 0; 
+      z-index: 10;
+      font-weight: bold;
+    }
+    th input, th select { 
+      width: 95%; 
+      padding: 6px; 
+      margin-top: 8px; 
+      border: 1px solid #fff; 
+      border-radius: 4px; 
+      font-size: 12px; 
+      background: rgba(255,255,255,0.95); 
+    }
+    tr:nth-child(even) { 
+      background-color: #fef5e7; 
+    }
+    tr:hover:not(.detail-row) { 
+      background-color: #fdebd0; 
+      transition: background-color 0.3s; 
+    }
+    .edit-btn { 
+      background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); 
+      color: white; 
+      border: none; 
+      padding: 6px 12px; 
+      border-radius: 4px; 
+      cursor: pointer; 
+      margin: 2px;
+      font-weight: bold;
+      transition: all 0.3s;
+      width: auto;
+    }
+    .edit-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
+    }
+    .expand-btn { 
+      background: linear-gradient(135deg, #e67e22 0%, #d35400 100%); 
+      color: white; 
+      border: none; 
+      padding: 6px 12px; 
+      border-radius: 4px; 
+      cursor: pointer; 
+      transition: all 0.3s; 
+      font-weight: bold; 
+      margin: 2px;
+    }
+    .expand-btn:hover { 
+      transform: scale(1.1); 
+      box-shadow: 0 4px 12px rgba(230, 126, 34, 0.4); 
+    }
+    .loading { 
+      text-align: center; 
+      padding: 40px; 
+      color: #e67e22; 
+      font-size: 18px;
+    }
+    .error { 
+      color: #e74c3c; 
+      text-align: center; 
+      padding: 20px; 
+      font-size: 16px;
+    }
+    
+    /* تنسيقات التفاصيل الجديدة مثل view-only */
+    .detail-row { 
+      display: none; 
+      background: #fef5e7; 
+    }
+    .detail-row td { 
+      padding: 20px; 
+      line-height: 1.8;
+    }
+    .detail-container {
+        padding: 10px;
+    }
+    .detail-row-sections {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px dashed #f8c471;
+    }
+    .detail-section h3 {
+        color: #e67e22;
+        font-size: 18px;
+        margin-top: 0;
+        margin-bottom: 15px;
+        border-bottom: 2px solid #e67e22;
+        padding-bottom: 5px;
+    }
+    .detail-item {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        font-size: 13px;
+    }
+    .detail-label {
+        font-weight: bold;
+        color: #2c3e50;
+        flex-basis: 50%;
+        text-align: right;
+        padding-left: 10px;
+    }
+    .detail-value {
+        flex-basis: 50%;
+        text-align: left;
+        color: #555;
+    }
+    .detail-section-full h3 {
+        color: #d35400;
+        font-size: 18px;
+        margin-top: 0;
+        margin-bottom: 15px;
+        border-bottom: 2px solid #d35400;
+        padding-bottom: 5px;
+    }
+    
+    /* Modal Styles */
+    .modal { 
+      display: none; 
+      position: fixed; 
+      z-index: 1000; 
+      left: 0; 
+      top: 0; 
+      width: 100%; 
+      height: 100%; 
+      background: rgba(0,0,0,0.6); 
+      overflow-y: auto;
+      padding: 20px 0;
+    }
+    .modal-content { 
+      background: white; 
+      margin: 10% auto; 
+      padding: 30px; 
+      width: 90%;
+      max-width: 550px;
+      border-radius: 12px; 
+      max-height: 85vh; 
+      overflow-y: auto;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    }
+    .modal-content h3 {
+      color: #e67e22;
+      text-align: center;
+      margin-bottom: 25px;
+      font-size: 24px;
+      border-bottom: 3px solid #e67e22;
+      padding-bottom: 10px;
+    }
+    .modal label { 
+      display: block; 
+      margin: 12px 0 5px; 
+      font-weight: bold;
+      color: #2c3e50;
+      font-size: 14px;
+    }
+    .modal input, .modal textarea, .modal select { 
+      width: 100%; 
+      padding: 10px; 
+      margin-bottom: 15px;
+      border: 2px solid #fdebd0;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: all 0.3s;
+      box-sizing: border-box;
+    }
+    .modal input:focus, .modal textarea:focus, .modal select:focus {
+      border-color: #e67e22;
+      box-shadow: 0 0 0 3px rgba(230, 126, 34, 0.1);
+      outline: none;
+    }
+    .modal button { 
+      width: auto; 
+      margin: 10px 5px 0; 
+      padding: 12px 30px;
+      font-size: 16px;
+    }
+    .modal .btn-save {
+      background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+    }
+    .modal .btn-close {
+      background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+    }
+    .modal .button-group {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 2px solid #fdebd0;
+    }
+    
+    /* ألوان المقبول والمرفوض */
+    .approved-cell {
+      background-color: #e6ffe6;
+      color: #008000;
+      font-weight: bold;
+    }
+    .rejected-cell {
+      background-color: #ffe6e6;
+      color: #cc0000;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>متابعة العمليات</h2>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="label">إجمالي السجلات</div>
+        <div class="value" id="totalRecords">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">مجموع المبالغ</div>
+        <div class="value" id="totalAmount">0</div>
+      </div>
+    </div>
+
+    <div class="filters" id="filters">
+      <div class="filter-group">
+        <label class="filter-label">الفرع</label>
+        <select id="filterBranch">
+          <option value="">الكل</option>
+        </select>
+      </div>
+      
+      <div class="filter-group">
+        <label class="filter-label">المراجعة الداخلية</label>
+        <select id="filterReview">
+          <option value="">الكل</option>
+        </select>
+      </div>
+      
+      <div class="filter-group">
+        <label class="filter-label">مسؤول المتابعة</label>
+        <select id="filterSupervisor">
+          <option value="">الكل</option>
+         <optgroup label="📝 تحت الإجراء والمراجعة">
+        <option value="لم تتم المراجعة">لم تتم المراجعة</option>
+        <option value="تحت المراجعة للنقاش">تحت المراجعة للنقاش</option>
+        <option value="تحت العرض والمناقشة">تحت العرض والمناقشة</option>
+        <option value="مرسل ميل بالملاحظات فى انتظار الرد">مرسل ميل بالملاحظات فى انتظار الرد</option>
+        <option value="مطلوب ارسال الملف على الميل">مطلوب ارسال الملف على الميل</option>
+        <option value="يرجى استكمال باقى الملاحظات للمراجعة والموافقة">يرجى استكمال باقى الملاحظات الموجودة لاتمام عمليه المراجعة و الموافقه</option>
+        <option value="موقع لاستكمال الموافقة علي تمويل العميل">الموقع لاستكمال الموافقة علي تمويل العميل</option>
+    </optgroup>
+
+    <optgroup label="💬 تعليقات ومتطلبات إضافية">
+        <option value="هناك تعليق تحت مراجعة التعليقات">هناك تعليق تحت مراجعة التعليقات</option>
+        <option value="مناقشه المبلغ">مناقشه المبلغ</option>
+        <option value="مطلوب تغيير الضامن">مطلوب تغيير الضامن</option>
+        <option value="مطلوب عمل استثناء الـ iScore">مطلوب عمل استثناء الـ iScore</option>
+    </optgroup>
+
+    <optgroup label="✅ الموافقات والقبول">
+        <option value="تحت العرض لاخذ الموافقة النهائية">تحت العرض لاخذ الموافقة النهائية</option>
+        <option value="تمت المراجعة مقبول">تمت المراجعة مقبول</option>
+        <option value="تمت الموافقة على التمويل، وتم تعديل المبلغ/المدة">تمت الموافقة على التمويل، وتم تعديل المبلغ/المدة</option>
+        <option value="سداد معجل">سداد معجل</option>
+    </optgroup>
+
+    <optgroup label="❌ حالات الرفض والإلغاء">
+        <option value="تمت المراجعة مرفوض">تمت المراجعة مرفوض</option>
+        <option value="مرفوض من اداره الائتمان">مرفوض من اداره الائتمان</option>
+        <option value="عدد القروض الموجودة للعميل أكبر من الحد المسموح به">عدد القروض الموجودة للعميل أكبر من الحد المسموح به (Exceeded Limit)</option>
+        <option value="تاريخ الاستعلام قديم. يرجى عمل استعلام جديد">تاريخ الاستعلام الخاص بالعميل قديم. يرجى عمل استعلام جديد، حيث لا يعتد بالاستعلام الحالي</option>
+        <option value="تم الغاء الطلب من العميل">تم الغاء الطلب من العميل</option>
+        </select>
+      </div>
+      
+      <div class="filter-group">
+        <label class="filter-label">الإدارة</label>
+        <select id="filterAdmin">
+          <option value="">الكل</option>
+        </select>
+      </div>
+      
+      <div class="filter-group">
+        <label class="filter-label">اسم الأخصائي</label>
+        <select id="filterOfficer">
+          <option value="">الكل</option>
+        </select>
+      </div>
+      
+      <div class="filter-group">
+        <label class="filter-label">تم التحويل</label>
+        <select id="filterTransferred">
+          <option value="">الكل</option>
+          <option value="true">نعم</option>
+          <option value="false">لا</option>
+        </select>
+      </div>
+      
+      <div class="filter-group committee-filter">
+        <label class="filter-label">رقم اللجنة</label>
+        <div class="committee-toggle" onclick="toggleCommitteeDropdown()">
+          <span>اختر اللجان</span>
+          <div class="selected-committees" id="selectedCommitteesText"></div>
+        </div>
+        <div class="committee-dropdown" id="committeeDropdown"></div>
+      </div>
+      
+      <button onclick="resetFilters()" class="btn-apply" style="grid-column: span 2;">إعادة تعيين الفلاتر</button>
+    </div>
+
+    <div class="table-wrapper">
+      <div id="tableContainer">
+        <div class="loading">جاري تحميل البيانات...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="editModal" class="modal">
+    <div class="modal-content">
+      <h3>تعديل متابعة العملية</h3>
+      <input type="hidden" id="editRecordId" />
+      <label>حالة المتابعة</label>
+      <select id="editSupervisorStatus">
+        <optgroup label="📝 تحت الإجراء والمراجعة">
+        <option value="لم تتم المراجعة">لم تتم المراجعة</option>
+        <option value="تحت المراجعة للنقاش">تحت المراجعة للنقاش</option>
+        <option value="تحت العرض والمناقشة">تحت العرض والمناقشة</option>
+        <option value="مرسل ميل بالملاحظات فى انتظار الرد">مرسل ميل بالملاحظات فى انتظار الرد</option>
+        <option value="مطلوب ارسال الملف على الميل">مطلوب ارسال الملف على الميل</option>
+        <option value="يرجى استكمال باقى الملاحظات للمراجعة والموافقة">يرجى استكمال باقى الملاحظات الموجودة لاتمام عمليه المراجعة و الموافقه</option>
+        <option value="موقع لاستكمال الموافقة علي تمويل العميل">الموقع لاستكمال الموافقة علي تمويل العميل</option>
+    </optgroup>
+
+    <optgroup label="💬 تعليقات ومتطلبات إضافية">
+        <option value="هناك تعليق تحت مراجعة التعليقات">هناك تعليق تحت مراجعة التعليقات</option>
+        <option value="مناقشه المبلغ">مناقشه المبلغ</option>
+        <option value="مطلوب تغيير الضامن">مطلوب تغيير الضامن</option>
+        <option value="مطلوب عمل استثناء الـ iScore">مطلوب عمل استثناء الـ iScore</option>
+    </optgroup>
+
+    <optgroup label="✅ الموافقات والقبول">
+        <option value="تحت العرض لاخذ الموافقة النهائية">تحت العرض لاخذ الموافقة النهائية</option>
+        <option value="تمت المراجعة مقبول">تمت المراجعة مقبول</option>
+        <option value="تمت الموافقة على التمويل، وتم تعديل المبلغ/المدة">تمت الموافقة على التمويل، وتم تعديل المبلغ/المدة</option>
+        <option value="سداد معجل">سداد معجل</option>
+    </optgroup>
+
+    <optgroup label="❌ حالات الرفض والإلغاء">
+        <option value="تمت المراجعة مرفوض">تمت المراجعة مرفوض</option>
+        <option value="مرفوض من اداره الائتمان">مرفوض من اداره الائتمان</option>
+        <option value="عدد القروض الموجودة للعميل أكبر من الحد المسموح به">عدد القروض الموجودة للعميل أكبر من الحد المسموح به (Exceeded Limit)</option>
+        <option value="تاريخ الاستعلام قديم. يرجى عمل استعلام جديد">تاريخ الاستعلام الخاص بالعميل قديم. يرجى عمل استعلام جديد، حيث لا يعتد بالاستعلام الحالي</option>
+        <option value="تم الغاء الطلب من العميل">تم الغاء الطلب من العميل</option>
+      </select>
+      <label>تعليق مسؤول المتابعة</label>
+      <textarea id="editSupervisorComment" rows="3"></textarea>
+      <div class="button-group">
+        <button onclick="saveSupervise()" class="btn-save">حفظ</button>
+        <button onclick="closeModal()" class="btn-close">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const supabase = window.supabase.createClient(
+      'https://akjyrmmqsnxdbkslxmvb.supabase.co',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFranlybW1xc254ZGJrc2x4bXZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ4ODUxODcsImV4cCI6MjA4MDQ2MTE4N30.EuTd_i9fEecFGJG89PhRa3z68k5x6nflOW6fvqvMQJM'
+    );
+
+    let allData = [];
+    let userBranches = [];
+    let filteredData = [];
+    let selectedCommittees = [];
+    let columnFilters = {
+      nationalId: '',
+      clientId: '',
+      clientName: '',
+      project: '',
+      guarantorId: '',
+      guarantorName: ''
+    };
+    let searchTimeout = null;
+
+    async function init() {
+      const userId = localStorage.getItem('loggedInUserId');
+      if (!userId) {
+        alert("الرجاء تسجيل الدخول أولًا!");
+        window.location.href = "index.html";
+        return;
+      }
+
+      const { data: user, error: userError } = await supabase
+        .from('users')
+        .select('role, branches')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user || user.role !== 'followup_supervisor') {
+        alert("ليس لديك صلاحية الوصول إلى هذه الصفحة.");
+        window.location.href = "index.html";
+        return;
+      }
+      userBranches = user.branches;
+      await loadData();
+      
+      // إغلاق dropdown اللجان عند الضغط خارجها
+      document.addEventListener('click', function(e) {
+        if (!e.target.closest('.committee-filter')) {
+          document.getElementById('committeeDropdown').classList.remove('show');
+        }
+      });
+    }
+
+    async function loadData() {
+      let query = supabase.from('operations_with_details').select('*');
+      
+      // تصفية حسب الفروع المسموحة لمشرف المتابعة
+      if (userBranches && userBranches.length > 0) {
+        query = query.in('الفرع', userBranches);
+      }
+      
+      const { data, error } = await query.order('created_at', { ascending: false });
+      if (error) throw error;
+      allData = data;
+      filteredData = [...allData];
+      renderFilters();
+      renderTable(filteredData);
+      updateStats(filteredData);
+    }
+
+    function renderFilters() {
+      let branches = [];
+      if (userBranches && userBranches.length > 0) {
+        branches = userBranches;
+      } else {
+        branches = [...new Set(allData.map(row => row["الفرع"]).filter(v => v && v.trim()))];
+      }
+
+      const branchSelect = document.getElementById('filterBranch');
+      branches.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        branchSelect.appendChild(opt);
+      });
+
+      const reviews = [...new Set(allData.map(row => row["المراجعة الداخلية"]).filter(v => v && v.trim()))];
+      const admins = [...new Set(allData.map(row => row["الادارة"]).filter(v => v && v.trim()))];
+      const officers = [...new Set(allData.map(row => row["اسم الاخصائى"]).filter(v => v && v.trim()))];
+      const committees = [...new Set(allData.map(row => row["رقم اللجنة"]).filter(v => v && v.trim()))].sort();
+
+      const selects = [
+        { id: 'filterReview', data: reviews },
+        { id: 'filterAdmin', data: admins },
+        { id: 'filterOfficer', data: officers }
+      ];
+
+      selects.forEach(item => {
+        const select = document.getElementById(item.id);
+        item.data.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v;
+          opt.textContent = v;
+          select.appendChild(opt);
+        });
+      });
+
+      // إنشاء checkboxes للجان
+      const dropdown = document.getElementById('committeeDropdown');
+      dropdown.innerHTML = '';
+      committees.forEach(committee => {
+        const div = document.createElement('div');
+        div.className = 'committee-item';
+        div.innerHTML = `
+          <input type="checkbox" id="comm_${committee}" value="${committee}" onchange="updateSelectedCommittees()">
+          <label for="comm_${committee}">${committee}</label>
+        `;
+        dropdown.appendChild(div);
+      });
+
+      // إضافة مستمعات للفلاتر العامة
+      ['filterBranch', 'filterReview', 'filterSupervisor', 'filterAdmin', 'filterOfficer', 'filterTransferred'].forEach(id => {
+        document.getElementById(id).addEventListener('change', applyAllFilters);
+      });
+    }
+
+    function toggleCommitteeDropdown() {
+      const dropdown = document.getElementById('committeeDropdown');
+      dropdown.classList.toggle('show');
+    }
+
+    function updateSelectedCommittees() {
+      const checkboxes = document.querySelectorAll('#committeeDropdown input[type="checkbox"]');
+      selectedCommittees = Array.from(checkboxes)
+        .filter(cb => cb.checked)
+        .map(cb => cb.value);
+      
+      const text = document.getElementById('selectedCommitteesText');
+      if (selectedCommittees.length > 0) {
+        text.textContent = `تم اختيار ${selectedCommittees.length} لجنة`;
+      } else {
+        text.textContent = '';
+      }
+      
+      applyAllFilters();
+    }
+
+    function applyAllFilters() {
+      const branch = document.getElementById('filterBranch').value;
+      const review = document.getElementById('filterReview').value;
+      const supervisor = document.getElementById('filterSupervisor').value;
+      const admin = document.getElementById('filterAdmin').value;
+      const officer = document.getElementById('filterOfficer').value;
+      const transferred = document.getElementById('filterTransferred').value;
+
+      filteredData = allData.filter(row => {
+        // الفلاتر العامة
+        if (branch && row["الفرع"] !== branch) return false;
+        if (review && row["المراجعة الداخلية"] !== review) return false;
+        if (supervisor && row["مسؤول المتابعة"] !== supervisor) return false;
+        if (admin && row["الادارة"] !== admin) return false;
+        if (officer && row["اسم الاخصائى"] !== officer) return false;
+        if (transferred !== '') {
+          const isTransferred = row["تم التحويل"] === true;
+          if (transferred === 'true' && !isTransferred) return false;
+          if (transferred === 'false' && isTransferred) return false;
+        }
+        
+        // فلتر اللجان (multi-select)
+        if (selectedCommittees.length > 0) {
+          if (!selectedCommittees.includes(row["رقم اللجنة"])) return false;
+        }
+
+        // فلاتر الأعمدة
+        if (columnFilters.nationalId && !row["رقم البطاقة العميل"]?.toLowerCase().includes(columnFilters.nationalId)) return false;
+        if (columnFilters.clientId && !row["كود_العميل"]?.toLowerCase().includes(columnFilters.clientId)) return false;
+        if (columnFilters.clientName) {
+          const name1 = row["اسم_العميل"]?.toLowerCase() || '';
+          const name2 = row["اسم_العميل_من_التقييم"]?.toLowerCase() || '';
+          if (!name1.includes(columnFilters.clientName) && !name2.includes(columnFilters.clientName)) return false;
+        }
+        if (columnFilters.project && !row["المشروع"]?.toLowerCase().includes(columnFilters.project)) return false;
+        if (columnFilters.guarantorId && !row["رقم بطاقة الضامن"]?.toLowerCase().includes(columnFilters.guarantorId)) return false;
+        if (columnFilters.guarantorName && !row["اسم_الضامن"]?.toLowerCase().includes(columnFilters.guarantorName)) return false;
+
+        return true;
+      });
+
+      renderTable(filteredData);
+      updateStats(filteredData);
+    }
+
+    function updateColumnFilter(field, value) {
+      columnFilters[field] = value.toLowerCase();
+      
+      // إلغاء البحث السابق
+      if (searchTimeout) {
+        clearTimeout(searchTimeout);
+      }
+      
+      // الانتظار 600ms قبل البحث
+      searchTimeout = setTimeout(() => {
+        applyAllFilters();
+      }, 10000);
+    }
+    
+    function searchOnEnter(event, field, value) {
+      if (event.key === 'Enter') {
+        if (searchTimeout) {
+          clearTimeout(searchTimeout);
+        }
+        columnFilters[field] = value.toLowerCase();
+        applyAllFilters();
+      }
+    }
+
+    function resetFilters() {
+      document.getElementById('filterBranch').value = '';
+      document.getElementById('filterReview').value = '';
+      document.getElementById('filterSupervisor').value = '';
+      document.getElementById('filterAdmin').value = '';
+      document.getElementById('filterOfficer').value = '';
+      document.getElementById('filterTransferred').value = '';
+      
+      // إعادة تعيين checkboxes اللجان
+      const checkboxes = document.querySelectorAll('#committeeDropdown input[type="checkbox"]');
+      checkboxes.forEach(cb => cb.checked = false);
+      selectedCommittees = [];
+      document.getElementById('selectedCommitteesText').textContent = '';
+      
+      // إعادة تعيين فلاتر الأعمدة
+      columnFilters = {
+        nationalId: '',
+        clientId: '',
+        clientName: '',
+        project: '',
+        guarantorId: '',
+        guarantorName: ''
+      };
+      
+      filteredData = [...allData];
+      renderTable(filteredData);
+      updateStats(filteredData);
+    }
+
+    function updateStats(data) {
+      document.getElementById('totalRecords').textContent = data.length.toLocaleString('ar-EG');
+      
+      const total = data.reduce((sum, row) => {
+        const amount = parseFloat(row["المبلغ المطلوب"]) || 0;
+        return sum + amount;
+      }, 0);
+      
+      document.getElementById('totalAmount').textContent = total.toLocaleString('ar-EG') + ' ج.م';
+    }
+
+    function renderTable(data) {
+      const container = document.getElementById('tableContainer');
+      
+      if (!data || data.length === 0) {
+        container.innerHTML = '<div class="loading">لا توجد بيانات</div>';
+        return;
+      }
+
+      const getCellClass = (value) => {
+        if (!value) return '';
+        const lowerValue = value.toLowerCase();
+        if (lowerValue.includes('مقبول') || lowerValue.includes('الموافقة على التمويل')) return 'approved-cell';
+        if (lowerValue.includes('مرفوض') || lowerValue.includes('ملغي') || lowerValue.includes('الغاء')) return 'rejected-cell';
+        return '';
+      };
+
+      let html = `
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>
+                رقم بطاقة العميل
+                <input type="text" placeholder="اكتب واضغط Enter..." 
+                  value="${columnFilters.nationalId}" 
+                  oninput="updateColumnFilter('nationalId', this.value)"
+                  onkeypress="searchOnEnter(event, 'nationalId', this.value)" />
+              </th>
+              <th>
+                كود العميل
+                <input type="text" placeholder="اكتب واضغط Enter..." 
+                  value="${columnFilters.clientId}" 
+                  oninput="updateColumnFilter('clientId', this.value)"
+                  onkeypress="searchOnEnter(event, 'clientId', this.value)" />
+              </th>
+              <th>
+                اسم العميل
+                <input type="text" placeholder="اكتب واضغط Enter..." 
+                  value="${columnFilters.clientName}" 
+                  oninput="updateColumnFilter('clientName', this.value)"
+                  onkeypress="searchOnEnter(event, 'clientName', this.value)" />
+              </th>
+              <th>رقم الحساب</th>
+              <th>الإحداثيات</th>
+              <th>الاسم من I-Score</th>
+              <th>
+                المشروع
+                <input type="text" placeholder="اكتب واضغط Enter..." 
+                  value="${columnFilters.project}" 
+                  oninput="updateColumnFilter('project', this.value)"
+                  onkeypress="searchOnEnter(event, 'project', this.value)" />
+              </th>
+              <th>
+                رقم بطاقة الضامن
+                <input type="text" placeholder="اكتب واضغط Enter..." 
+                  value="${columnFilters.guarantorId}" 
+                  oninput="updateColumnFilter('guarantorId', this.value)"
+                  onkeypress="searchOnEnter(event, 'guarantorId', this.value)" />
+              </th>
+              <th>
+                اسم الضامن
+                <input type="text" placeholder="اكتب واضغط Enter..." 
+                  value="${columnFilters.guarantorName}" 
+                  oninput="updateColumnFilter('guarantorName', this.value)"
+                  onkeypress="searchOnEnter(event, 'guarantorName', this.value)" />
+              </th>
+              <th>المبلغ</th>
+              <th>الأخصائي</th>
+              <th>تم التحويل</th>
+              <th>المراجعة</th>
+              <th>المتابعة</th>
+              <th>الإدارة</th>
+              <th>رقم اللجنة</th>
+              <th>الإجراء</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+      `;
+
+      data.forEach((row, idx) => {
+        const reviewClass = getCellClass(row["المراجعة الداخلية"]);
+        const supervisorClass = getCellClass(row["مسؤول المتابعة"]);
+        const adminClass = getCellClass(row["الادارة"]);
+
+        html += `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${row["رقم البطاقة العميل"] || '—'}</td>
+            <td>${row["كود_العميل"] || '—'}</td>
+            <td>${row["اسم_العميل"] || row["اسم_العميل_من_التقييم"] || '—'}</td>
+            <td style="font-size: 10px;">${row["رقم_الحساب_من_التقييم"] || '—'}</td>
+            <td style="font-size: 9px;">${row["احداثيات الموقع"] ? row["احداثيات الموقع"].substring(0, 20) + '...' : '—'}</td>
+            <td>${row["الاسم_من_الاي_سكور"] || '—'}</td>
+            <td>${row["المشروع"] || '—'}</td>
+            <td>${row["رقم بطاقة الضامن"] || '—'}</td>
+            <td>${row["اسم_الضامن"] || '—'}</td>
+            <td style="font-weight: bold; color: #d35400;">${row["المبلغ المطلوب"] || '—'}</td>
+            <td>${row["اسم الاخصائى"] || '—'}</td>
+            <td>${row["تم التحويل"] ? '<span style="color: #27ae60;">✓ نعم</span>' : '<span style="color: #e74c3c;">✗ لا</span>'}</td>
+            <td class="${reviewClass}">${row["المراجعة الداخلية"] || '—'}</td>
+            <td class="${supervisorClass}">${row["مسؤول المتابعة"] || '—'}</td>
+            <td class="${adminClass}">${row["الادارة"] || '—'}</td>
+            <td>${row["رقم اللجنة"] || '—'}</td>
+            <td>
+              <button class="edit-btn" onclick="openEditModal(${row.id})">تعديل</button>
+              <button class="expand-btn" onclick="toggleDetail(${idx}, event)">تفاصيل</button>
+            </td>
+          </tr>
+          <tr class="detail-row" id="detail-${idx}">
+            <td colspan="18">
+              <div class="detail-container">
+                
+                <div class="detail-row-sections">
+                  
+                  <div class="detail-section">
+                    <h3>📋 معلومات العملية</h3>
+                    <div class="detail-item">
+                      <span class="detail-label">عدد أيام التأخير:</span>
+                      <span class="detail-value">${row["عدد ايام التاخير"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">عدد الأقساط:</span>
+                      <span class="detail-value">${row["عدد الاقساط"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">المنطقة:</span>
+                      <span class="detail-value">${row["المنطقه"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">الفرع:</span>
+                      <span class="detail-value">${row["الفرع"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">القائم بالزيارة:</span>
+                      <span class="detail-value">${row["القائم بالزياره"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">القائم بالإدخال:</span>
+                      <span class="detail-value">${row["اسم القائم بالادخال"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">تاريخ الإدخال:</span>
+                      <span class="detail-value">${row["created_at"] ? new Date(row["created_at"]).toLocaleDateString('ar-EG') : '—'}</span>
+                    </div>
+                  </div>
+
+                  <div class="detail-section">
+                    <h3>💰 بيانات القرض</h3>
+                    <div class="detail-item">
+                      <span class="detail-label">تاريخ القرض:</span>
+                      <span class="detail-value">${row["تاريخ_القرض"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">أخصائي القرض:</span>
+                      <span class="detail-value">${row["اخصائى_القرض"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">كود العميل:</span>
+                      <span class="detail-value">${row["كود_العميل"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">النشاط الثاني:</span>
+                      <span class="detail-value">${row["النشاط_الثانى"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">فرع العميل:</span>
+                      <span class="detail-value">${row["فرع_العميل_من_القروض"] || '—'}</span>
+                    </div>
+                  </div>
+
+                  <div class="detail-section">
+                    <h3>📊 تقييم العميل</h3>
+                    <div class="detail-item">
+                      <span class="detail-label">الاسم من I-Score:</span>
+                      <span class="detail-value">${row["الاسم_من_الاي_سكور"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">رقم الحساب:</span>
+                      <span class="detail-value">${row["رقم_الحساب_من_التقييم"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">نتيجة التقييم:</span>
+                      <span class="detail-value">${row["نتيجة_التقييم"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">التقييم الرقمي:</span>
+                      <span class="detail-value">${row["التقييم_الرقمى"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">تاريخ الاستعلام:</span>
+                      <span class="detail-value">${row["تاريخ_استعلام_العميل"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label" style="font-weight: bold; color: #e67e22;">تعليق الاستعلام:</span>
+                      <span class="detail-value">${row["تعليق_استعلام_العميل"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">الإحداثيات:</span>
+                      <span class="detail-value" style="font-size: 9px;">${row["احداثيات الموقع"] || '—'}</span>
+                    </div>
+                  </div>
+
+                  <div class="detail-section">
+                    <h3>👥 تقييم الضامن</h3>
+                    <div class="detail-item">
+                      <span class="detail-label">اسم الضامن:</span>
+                      <span class="detail-value">${row["اسم_الضامن"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">الاسم من I-Score:</span>
+                      <span class="detail-value">${row["اسم_الضامن_من_الاي_سكور"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">نتيجة التقييم:</span>
+                      <span class="detail-value">${row["نتيجة_تقييم_الضامن"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">التقييم الرقمي:</span>
+                      <span class="detail-value">${row["تقييم_رقمى_الضامن"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label">تاريخ الاستعلام:</span>
+                      <span class="detail-value">${row["تاريخ_استعلام_الضامن"] || '—'}</span>
+                    </div>
+                    <div class="detail-item">
+                      <span class="detail-label" style="font-weight: bold; color: #e67e22;">تعليق الاستعلام:</span>
+                      <span class="detail-value">${row["تعليق_استعلام_الضامن"] || '—'}</span>
+                    </div>
+                  </div>
+
+                </div>
+
+                <div class="detail-section-full">
+                  <h3>✅ المراجعة والمتابعة</h3>
+                  <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                    <div>
+                      <div class="detail-item">
+                        <span class="detail-label">المراجعة الداخلية:</span>
+                        <span class="detail-value">${row["المراجعة الداخلية"] || '—'}</span>
+                      </div>
+                      <div class="detail-item">
+                        <span class="detail-label">ملاحظات المراجعة:</span>
+                        <span class="detail-value">${row["ملاحظات المراجعة الداخلية"] || '—'}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="detail-item">
+                        <span class="detail-label">مسؤول المتابعة:</span>
+                        <span class="detail-value">${row["مسؤول المتابعة"] || '—'}</span>
+                      </div>
+                      <div class="detail-item">
+                        <span class="detail-label">تعليق المتابعة:</span>
+                        <span class="detail-value">${row["تعليق مسؤول المتابعة"] || '—'}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="detail-item">
+                        <span class="detail-label">الإدارة:</span>
+                        <span class="detail-value">${row["الادارة"] || '—'}</span>
+                      </div>
+                      <div class="detail-item">
+                        <span class="detail-label">ملاحظات الإدارة:</span>
+                        <span class="detail-value">${row["ملاحظات الادارة"] || '—'}</span>
+                      </div>
+                      <div class="detail-item">
+                        <span class="detail-label">تم التحويل:</span>
+                        <span class="detail-value">${row["تم التحويل"] ? '<span style="color: #27ae60;">✓ نعم</span>' : '<span style="color: #e74c3c;">✗ لا</span>'}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    function toggleDetail(index, event) {
+      const detailRow = document.getElementById(`detail-${index}`);
+      const btn = event.target;
+      if (detailRow.style.display === 'none' || !detailRow.style.display) {
+        detailRow.style.display = 'table-row';
+        btn.textContent = 'إخفاء';
+        btn.style.background = 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)';
+      } else {
+        detailRow.style.display = 'none';
+        btn.textContent = 'تفاصيل';
+        btn.style.background = 'linear-gradient(135deg, #e67e22 0%, #d35400 100%)';
+      }
+    }
+
+    function openEditModal(recordId) {
+      const record = allData.find(r => r.id == recordId);
+      if (!record) return;
+
+      document.getElementById('editRecordId').value = record.id;
+      document.getElementById('editSupervisorStatus').value = record["مسؤول المتابعة"] || 'لم تتم المراجعة';
+      document.getElementById('editSupervisorComment').value = record["تعليق مسؤول المتابعة"] || '';
+
+      document.getElementById('editModal').style.display = 'block';
+    }
+
+    async function saveSupervise() {
+      const idValue = document.getElementById('editRecordId').value;
+      const id = parseInt(idValue);
+      
+      if (isNaN(id) || !idValue) {
+        alert("خطأ: لم يتم تحديد السجل بشكل صحيح");
+        return;
+      }
+
+      const updates = {
+        "مسؤول المتابعة": document.getElementById('editSupervisorStatus').value,
+        "تعليق مسؤول المتابعة": document.getElementById('editSupervisorComment').value.trim() || null
+      };
+
+      const { error } = await supabase
+        .from('operations')
+        .update(updates)
+        .eq('id', id);
+
+      if (error) {
+        alert("حدث خطأ أثناء الحفظ: " + error.message);
+        return;
+      }
+
+      // تحديث البيانات المحلية
+      const idx = allData.findIndex(r => r.id == id);
+      if (idx !== -1) {
+        allData[idx] = { ...allData[idx], ...updates };
+      }
+
+      closeModal();
+      applyAllFilters();
+      alert("تم الحفظ بنجاح!");
+    }
+
+    function closeModal() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    window.onclick = function(event) {
+      const modal = document.getElementById('editModal');
+      if (event.target == modal) closeModal();
+    };
+
+    init().catch(err => {
+      document.getElementById('tableContainer').innerHTML = `<div class="error">خطأ: ${err.message}</div>`;
+    });
+  </script>
+</body>
+</html>
+[file content end]
